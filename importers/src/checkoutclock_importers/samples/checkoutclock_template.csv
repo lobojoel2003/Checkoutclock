@@ -1,0 +1,4 @@
+vendor,license_id,isbn,title,author,publisher,format,license_model,purchased_on,expires_on,term_months,checkouts_allowed,checkouts_used,copies,price,currency,ppu_price,holds,status
+palace,PAL-1001,9798001108665,The Glass Stair,Nadia Ferro,Small Hours Press,ebook,24 months,2025-05-01,2027-05-01,24,,14,1,55.00,USD,,2,active
+palace,PAL-1002,9798001187851,Rooms Without Doors,Eamon Kirsch,Small Hours Press,audiobook,36 checkouts or 24 months,2024-12-01,2026-12-01,24,36,36,1,70.00,USD,,0,expired
+hoopla,HP-77,9798001267041,Paper Comets,Lior Abend,Northfold Books,ebook,pay per use,,,,,31,1,,USD,1.99,0,active

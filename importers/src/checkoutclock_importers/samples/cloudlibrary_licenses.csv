@@ -1,0 +1,6 @@
+Item ID,Title,Author,ISBN,Format,Publisher,License Type,Purchase Date,Expiration Date,Loan Limit,Loans Used,Loans Remaining,Copies,Price,Holds
+cl-88120,The Lantern Orchard,Mara Ellison,9798000079195,eBook,Harbor Lane Press,24 months,2025-02-01,2027-02-01,,9,,1,52.00,1
+cl-88121,Bright Water,Cass Moreno,9798000554333,eBook,Riverbend,26 loans,2024-11-12,,26,24,2,2,42.50,0
+cl-88122,The Cartographer's Daughter,Lena Prasad,9798000633526,Audiobook,Riverbend Audio,24 months or 36 loans,2024-12-05,2026-12-05,36,8,28,1,80.00,0
+cl-88123,Hollow Pines,Ada Kerr,9798000712719,eBook,Copperline,Perpetual,2021-04-18,,,,,1,19.99,0
+cl-88124,Weathering,Ruth Ambrose,979800079190X,eBook,Copperline,12 months,2026-01-10,2027-01-10,,0,,1,38.00,0

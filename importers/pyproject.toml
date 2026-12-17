@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "checkoutclock-importers"
+dynamic = ["version"]
+description = "Parsers that turn e-book vendor license reports into one normalized license record."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Checkoutclock contributors" }]
+keywords = ["libraries", "ebooks", "licensing", "overdrive", "cloudlibrary", "boundless", "collection-development"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business",
+  "Topic :: Text Processing :: General",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+xlsx = ["openpyxl>=3.1"]
+
+[project.scripts]
+checkoutclock-import = "checkoutclock_importers.cli:main"
+
+[project.entry-points."checkoutclock.importers"]
+overdrive = "checkoutclock_importers.vendors.overdrive:OverDriveImporter"
+cloudlibrary = "checkoutclock_importers.vendors.cloudlibrary:CloudLibraryImporter"
+boundless = "checkoutclock_importers.vendors.boundless:BoundlessImporter"
+generic = "checkoutclock_importers.vendors.generic:GenericImporter"
+
+[project.urls]
+Homepage = "https://github.com/lobojoel2003/Checkoutclock"
+Documentation = "https://github.com/lobojoel2003/Checkoutclock/blob/main/docs/importers.md"
+Issues = "https://github.com/lobojoel2003/Checkoutclock/issues"
+Changelog = "https://github.com/lobojoel2003/Checkoutclock/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/checkoutclock_importers/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/checkoutclock_importers"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]

@@ -1,0 +1,13 @@
+Metered titles report
+Library,Sample Public Library (synthetic data)
+Generated,12/01/2026
+
+Reserve ID,Title,Subtitle,Creator,Format,Publisher,ISBN,Lending model,Purchase date,Expires,Checkouts remaining,Total checkouts,Owned,Holds,Price,CPC price
+4f1c2a9e-0001,The Lantern Orchard,,Mara Ellison,eBook,Harbor Lane Press,979-8-00-007919-5,Metered by time (24 months),01/15/2025,01/15/2027,,18,1,3,$54.99,
+4f1c2a9e-0002,Salt and Signal,A Lighthouse Mystery,Tobias Renn,eBook,Northfold Books,9798000158388,Metered by checkouts (26 checkouts),03/02/2025,,4,22,1,0,$45.00,
+4f1c2a9e-0003,The Quiet Ledger,,Ines Okafor,eBook,Harbor Lane Press,9798000237571,Metered by time and checkouts (24 months or 36 checkouts),06/10/2025,06/10/2027,20,16,1,1,$65.00,
+4f1c2a9e-0004,Gardens of the Far Shelf,,Pell Whitcombe,eBook,Copperline,9798000316764,One copy/One user,09/30/2019,,,41,1,0,$24.99,
+4f1c2a9e-0005,Night Train to Varna,,Yusra Dale,eAudiobook,Copperline Audio,9798000395950,Metered by time (12 months),12/20/2025,12/20/2026,,9,1,5,$75.00,
+4f1c2a9e-0006,Small Engines,,Otto Fairweather,eBook,Northfold Books,9798000475140,Cost per circ,,,,12,0,0,,$2.99
+4f1c2a9e-0007,A Map of Kept Promises,,June Halvorsen,eBook,Harbor Lane Press,12345,Metered by time (24 months),02/01/2025,02/01/2027,,3,1,0,$49.99,
+,Total,,,,,,,,,,,,9,,
