@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in Checkoutclock does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: Shown at the bottom of the sidebar, e.g. "0.1.0 (build 42, 1a2b3c4)".
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error messages
+      render: text

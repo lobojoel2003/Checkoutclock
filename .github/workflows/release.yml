@@ -1,0 +1,153 @@
+name: Release
+
+# Push a tag such as v0.2.0 (matching the package versions and a CHANGELOG entry)
+# to publish wheels, sdists, checksums and a Docker image, and create the GitHub release.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)publish, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  IMAGE: ghcr.io/${{ github.repository_owner }}/checkoutclock
+
+jobs:
+  verify:
+    name: Verify tag and test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Tag matches versions and changelog
+        run: uv run --no-project python scripts/release.py check --tag "$TAG"
+      - id: version
+        run: |
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+      - run: uv sync --locked
+      - name: Tests
+        env:
+          CHECKOUTCLOCK_DATA_DIR: ${{ runner.temp }}/data
+        run: |
+          mkdir -p "$CHECKOUTCLOCK_DATA_DIR"
+          uv run pytest -q
+
+  package:
+    name: Build packages
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Stamp build number and commit
+        run: uv run --no-project python scripts/write_build_info.py --build-number "${{ github.run_number }}" --commit "$(git rev-parse HEAD)"
+      - name: Build wheels and sdists
+        run: uv build --all-packages -o dist
+      - run: uvx twine check --strict dist/*
+      - name: Checksums, build info and release notes
+        run: |
+          cp src/checkoutclock/_build.json dist/BUILD_INFO.json
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          uv run --no-project python scripts/release.py notes "$TAG" > release-notes.md
+          cat >> release-notes.md <<NOTES
+
+          ---
+
+          **Build** ${{ github.run_number }} · commit \`$(git rev-parse --short HEAD)\`
+
+          **Docker:** \`docker pull ${IMAGE}:${TAG#v}\`
+
+          **Python:** download both wheels below, then \`pip install checkoutclock_importers-*.whl checkoutclock-*.whl\`.
+          NOTES
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            dist/
+            release-notes.md
+
+  docker:
+    name: Publish Docker image
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=raw,value=latest,enable=${{ needs.verify.outputs.prerelease == 'false' }}
+            type=sha,prefix=sha-
+      - name: Build date
+        id: date
+        run: echo "now=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUILD_NUMBER=${{ github.run_number }}
+            GIT_SHA=${{ github.sha }}
+            BUILD_DATE=${{ steps.date.outputs.now }}
+            VERSION=${{ needs.verify.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  github-release:
+    name: GitHub release
+    needs: [verify, package, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Checkoutclock ${{ env.TAG }}
+          body_path: release-notes.md
+          prerelease: ${{ needs.verify.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.verify.outputs.prerelease == 'false' }}
+          files: dist/*
+          fail_on_unmatched_files: true

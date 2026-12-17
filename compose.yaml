@@ -1,0 +1,37 @@
+# docker compose up            -> http://localhost:8000 with demo data (user: demo / demo)
+# Remove CHECKOUTCLOCK_SEED_DEMO and the demo user for real use, and set a real secret key.
+services:
+  app:
+    image: ghcr.io/lobojoel2003/checkoutclock:latest
+    build:
+      context: .
+    ports:
+      - "8000:8000"
+    environment:
+      CHECKOUTCLOCK_SECRET_KEY: ${CHECKOUTCLOCK_SECRET_KEY:-change-me-to-a-long-random-string}
+      CHECKOUTCLOCK_ALLOWED_HOSTS: localhost,127.0.0.1
+      CHECKOUTCLOCK_CSRF_TRUSTED_ORIGINS: http://localhost:8000
+      CHECKOUTCLOCK_TIME_ZONE: America/New_York
+      CHECKOUTCLOCK_LIBRARY_NAME: Demo Public Library
+      CHECKOUTCLOCK_SEED_DEMO: "1"
+      DJANGO_SUPERUSER_USERNAME: demo
+      DJANGO_SUPERUSER_PASSWORD: demo
+      # CHECKOUTCLOCK_DATABASE_URL: postgres://checkoutclock:checkoutclock@db:5432/checkoutclock
+    volumes:
+      - checkoutclock-data:/data
+    restart: unless-stopped
+
+  # Optional PostgreSQL: `docker compose --profile postgres up` and set CHECKOUTCLOCK_DATABASE_URL above.
+  db:
+    image: postgres:17-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: checkoutclock
+      POSTGRES_USER: checkoutclock
+      POSTGRES_PASSWORD: checkoutclock
+    volumes:
+      - checkoutclock-db:/var/lib/postgresql/data
+
+volumes:
+  checkoutclock-data:
+  checkoutclock-db:

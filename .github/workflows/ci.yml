@@ -1,0 +1,193 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: Lint, format, types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Ruff lint
+        run: uv run ruff check --output-format=github .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: Mypy (importers, strict)
+        run: uv run mypy
+      - name: Versions, dependency pin and changelog agree
+        run: uv run python scripts/release.py check
+      - name: Django system checks and migrations
+        env:
+          CHECKOUTCLOCK_DATA_DIR: ${{ runner.temp }}/data
+        run: |
+          mkdir -p "$CHECKOUTCLOCK_DATA_DIR"
+          uv run checkoutclock check --fail-level WARNING
+          uv run checkoutclock makemigrations --check --dry-run
+
+  test:
+    name: Tests (Python ${{ matrix.python }}, SQLite)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Run tests
+        env:
+          CHECKOUTCLOCK_DATA_DIR: ${{ runner.temp }}/data
+        run: |
+          mkdir -p "$CHECKOUTCLOCK_DATA_DIR"
+          uv run pytest --cov --cov-report=term --cov-report=xml --junitxml=junit.xml
+          uv run pytest --doctest-modules importers/src -q
+      - name: Upload coverage
+        if: matrix.python == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.xml
+            junit.xml
+
+  postgres:
+    name: Tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: checkoutclock
+          POSTGRES_PASSWORD: checkoutclock
+          POSTGRES_DB: checkoutclock
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U checkoutclock"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked --extra postgres
+      - name: Run tests against PostgreSQL
+        env:
+          CHECKOUTCLOCK_DATABASE_URL: postgres://checkoutclock:checkoutclock@localhost:5432/checkoutclock
+        run: uv run pytest tests -q
+
+  package:
+    name: Build packages
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Stamp build number
+        run: uv run --no-project python scripts/write_build_info.py
+      - name: Build wheels and sdists
+        run: uv build --all-packages -o dist
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+      - name: Install the wheels and boot the app
+        run: |
+          uv venv /tmp/smoke
+          uv pip install --python /tmp/smoke dist/*.whl
+          export CHECKOUTCLOCK_DATA_DIR=/tmp/smoke-data && mkdir -p $CHECKOUTCLOCK_DATA_DIR
+          /tmp/smoke/bin/checkoutclock migrate --noinput -v 0
+          /tmp/smoke/bin/checkoutclock seed_demo --titles 40 --reports 3
+          /tmp/smoke/bin/checkoutclock-import detect importers/src/checkoutclock_importers/samples/overdrive_metered_titles.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  docker:
+    name: Docker image
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/checkoutclock
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=edge,branch=main
+            type=sha,prefix=sha-
+            type=ref,event=pr
+      - name: Build for smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: checkoutclock:ci
+          build-args: |
+            BUILD_NUMBER=${{ github.run_number }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the container
+        run: |
+          docker run -d --name smoke -p 8000:8000 \
+            -e CHECKOUTCLOCK_SECRET_KEY=ci-only-secret-key-0123456789abcdef \
+            -e CHECKOUTCLOCK_SEED_DEMO=1 checkoutclock:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/healthz; then echo; break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8000/healthz | grep -q '"build_number": "${{ github.run_number }}"'
+          curl -fsS -o /dev/null http://localhost:8000/accounts/login/
+          docker exec smoke checkoutclock check --deploy --fail-level ERROR
+          docker logs smoke | tail -20
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push edge image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUILD_NUMBER=${{ github.run_number }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha

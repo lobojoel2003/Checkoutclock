@@ -1,0 +1,24 @@
+name: Vendor report not recognized
+description: An export from a vendor is not detected, or a column is not read.
+labels: [importer]
+body:
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor and report name
+      placeholder: e.g. OverDrive Marketplace, "Metered titles" report
+    validations:
+      required: true
+  - type: textarea
+    id: header
+    attributes:
+      label: Header row
+      description: Paste only the header row (column names). Please do not paste patron or license data.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of `checkoutclock-import parse <file>`
+      render: text
