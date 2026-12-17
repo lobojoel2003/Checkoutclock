@@ -32,7 +32,7 @@ FROM python:${PYTHON_VERSION}-slim
 ARG BUILD_NUMBER=dev
 ARG GIT_SHA=""
 ARG BUILD_DATE=""
-ARG VERSION=0.1.0
+ARG VERSION=0.1.1
 LABEL org.opencontainers.image.title="Checkoutclock" \
       org.opencontainers.image.description="E-book license expiry and renewal forecasts for libraries" \
       org.opencontainers.image.source="https://github.com/lobojoel2003/Checkoutclock" \

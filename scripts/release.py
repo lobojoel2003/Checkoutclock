@@ -21,10 +21,13 @@ VERSION_FILES = [
     ROOT / "importers" / "src" / "checkoutclock_importers" / "__init__.py",
 ]
 APP_PYPROJECT = ROOT / "pyproject.toml"
+DOCKERFILE = ROOT / "Dockerfile"
 CHANGELOG = ROOT / "CHANGELOG.md"
+REPO_URL = "https://github.com/lobojoel2003/Checkoutclock"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 VERSION_LINE = re.compile(r'^__version__ = "([^"]+)"$', re.MULTILINE)
 DEP_PIN = re.compile(r'"checkoutclock-importers\[xlsx\]>=[^"]+"')
+DOCKER_ARG = re.compile(r"^ARG VERSION=(\S+)$", re.MULTILINE)
 
 
 def read_versions() -> dict[Path, str]:
@@ -41,6 +44,12 @@ def changelog_section(version: str) -> str | None:
     text = CHANGELOG.read_text(encoding="utf-8")
     match = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|^\[[^\]]+\]: |\Z)", text, re.S | re.M)
     return match.group(1).strip() if match else None
+
+
+def read_previous_release(changelog: str) -> str | None:
+    """The newest version that already has a section (the one being released follows it)."""
+    match = re.search(r"^## \[(\d+\.\d+\.\d+[^\]]*)\]", changelog, re.M)
+    return match.group(1) if match else None
 
 
 def dependency_range(version: str) -> str:
@@ -68,6 +77,10 @@ def cmd_check(args: argparse.Namespace) -> int:
     expected_pin = f'"checkoutclock-importers[xlsx]{dependency_range(version)}"'
     if expected_pin not in APP_PYPROJECT.read_text(encoding="utf-8"):
         print(f"error: pyproject.toml should depend on {expected_pin}", file=sys.stderr)
+        return 1
+    docker = DOCKER_ARG.search(DOCKERFILE.read_text(encoding="utf-8"))
+    if not docker or docker.group(1) != version:
+        print(f"error: Dockerfile should say ARG VERSION={version}", file=sys.stderr)
         return 1
     if changelog_section(version) is None:
         print(f"error: CHANGELOG.md has no '## [{version}]' section", file=sys.stderr)
@@ -97,10 +110,19 @@ def cmd_bump(args: argparse.Namespace) -> int:
     APP_PYPROJECT.write_text(
         DEP_PIN.sub(f'"checkoutclock-importers[xlsx]{dependency_range(version)}"', text), encoding="utf-8"
     )
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    DOCKERFILE.write_text(DOCKER_ARG.sub(f"ARG VERSION={version}", dockerfile), encoding="utf-8")
     changelog = CHANGELOG.read_text(encoding="utf-8")
     if changelog_section(version) is None:
+        previous = read_previous_release(changelog)
         today = dt.date.today().isoformat()
         changelog = changelog.replace("## [Unreleased]\n", f"## [Unreleased]\n\n## [{version}] - {today}\n", 1)
+        changelog = re.sub(
+            r"^\[Unreleased\]: .*$", f"[Unreleased]: {REPO_URL}/compare/v{version}...HEAD", changelog, flags=re.M
+        )
+        link = f"[{version}]: {REPO_URL}/compare/v{previous}...v{version}" if previous else ""
+        if link:
+            changelog = re.sub(r"^(\[Unreleased\]: .*)$", rf"\1\n{link}", changelog, count=1, flags=re.M)
         CHANGELOG.write_text(changelog, encoding="utf-8")
     print(f"bumped to {version}; review CHANGELOG.md, run `uv lock`, commit, then tag v{version}")
     return 0

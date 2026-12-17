@@ -8,6 +8,19 @@ and one `vX.Y.Z` tag.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
+Maintenance release; the app and importers behave as in 0.1.0.
+
+### Changed
+
+- CI and release workflows run on newer GitHub Actions: `actions/checkout` v7,
+  `actions/upload-artifact` v7, `actions/download-artifact` v8,
+  `astral-sh/setup-uv` v7, `softprops/action-gh-release` v3 and the v4–v7 Docker
+  actions ([#1](https://github.com/lobojoel2003/Checkoutclock/pull/1)).
+- `scripts/release.py bump` also sets the Docker image's default version label
+  and the changelog compare links; `check` verifies the Dockerfile version.
+
 ## [0.1.0] - 2026-12-17
 
 First release.
@@ -40,5 +53,6 @@ First release.
   CI on Python 3.11–3.13 with SQLite and PostgreSQL, and a tag-driven release
   workflow that publishes wheels, sdists and the image.
 
-[Unreleased]: https://github.com/lobojoel2003/Checkoutclock/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/lobojoel2003/Checkoutclock/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/lobojoel2003/Checkoutclock/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/lobojoel2003/Checkoutclock/releases/tag/v0.1.0
