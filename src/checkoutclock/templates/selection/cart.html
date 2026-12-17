@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Cart{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Cart</h1>
+    <p>Titles tagged for renewal, grouped by the vendor to buy from, with the titles moving to pay-per-use and those being let go. Export a CSV per vendor to load into the vendor's cart or order system.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'selection:export' %}">Export everything</a>
+    <a class="btn primary" href="{% url 'selection:export' %}?action=renew">Export renewals</a>
+  </div>
+</div>
+
+<section class="tiles">
+  <div class="tile hero"><div class="label">Renewals to order</div><div class="value">{{ grand_total|compact_money }}</div><div class="sub">{{ groups|length }} vendor{{ groups|length|pluralize }}</div></div>
+  <div class="tile"><div class="label"><span class="action-label"><span class="key ppu"></span>Switch to pay-per-use</span></div><div class="value">{{ ppu|length }}</div><div class="sub">titles</div></div>
+  <div class="tile"><div class="label"><span class="action-label"><span class="key let_go"></span>Let go</span></div><div class="value">{{ let_go|length }}</div><div class="sub">titles</div></div>
+  <div class="tile"><div class="label">Next step</div><div class="value" style="font-size:1rem;font-weight:550;margin-top:8px">Export, order at the vendor, then import the next report: ordered titles are marked done.</div></div>
+</section>
+
+{% for group in groups %}
+<section class="card flush" style="margin-bottom:16px">
+  <div class="card-head">
+    <div><h2>{{ group.vendor }}</h2><p>{{ group.copies }} cop{{ group.copies|pluralize:"y,ies" }} · {{ group.total|money }}</p></div>
+    <a class="btn small" href="{% url 'selection:export' %}?action=renew&vendor={{ group.slug }}">Export {{ group.vendor }} CSV</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Title</th><th>ISBN</th><th>Terms</th><th class="num">Holds</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Line total</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for line in group.lines %}
+        <tr>
+          <td><a class="title-link" href="{% url 'catalog:title' line.title_id %}">{{ line.title|truncatechars:52 }}</a><span class="sub">{{ line.author }}{% if line.note %} · {{ line.note }}{% endif %}</span></td>
+          <td class="mono">{{ line.isbn }}</td>
+          <td>{{ line.renewal_model|model_short|default:"—" }}{% if line.renewal_term_months %}<span class="sub">{{ line.renewal_term_months }} months{% if line.renewal_checkouts %} / {{ line.renewal_checkouts }} checkouts{% endif %}</span>{% elif line.renewal_checkouts %}<span class="sub">{{ line.renewal_checkouts }} checkouts</span>{% endif %}</td>
+          <td class="num">{{ line.holds }}</td>
+          <td class="num">{{ line.quantity }}</td>
+          <td class="num">{{ line.unit_price|money }}</td>
+          <td class="num">{{ line.line_total|money }}</td>
+          <td>{% if line.fulfilled %}<span class="pill"><span class="dot" style="background:var(--status-good)"></span>Ordered</span>{% else %}<span class="pill">To order</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% empty %}
+<section class="card empty" style="margin-bottom:16px"><h2>No renewals yet</h2><p>Tag titles “Renew” on the review page and they appear here, grouped by vendor.</p><a class="btn primary" href="{% url 'selection:queue' %}">Go to review</a></section>
+{% endfor %}
+
+<div class="grid cols-2">
+  <section class="card flush">
+    <div class="card-head"><div><h2>Switch to pay-per-use</h2><p>Let the metered license lapse and turn on pay-per-use for the title.</p></div>{% if ppu %}<a class="btn small" href="{% url 'selection:export' %}?action=ppu">Export CSV</a>{% endif %}</div>
+    <table>
+      <tbody>
+      {% for line in ppu %}<tr><td><a class="title-link" href="{% url 'catalog:title' line.title_id %}">{{ line.title|truncatechars:48 }}</a><span class="sub">{{ line.vendor }} · {{ line.demand|number:1 }} checkouts / yr</span></td><td class="num">{% if line.ppu_price %}{{ line.ppu_price|money }} / checkout{% else %}<span class="muted">price not reported</span>{% endif %}</td></tr>
+      {% empty %}<tr><td class="muted">None.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><div><h2>Let go</h2><p>Licenses left to expire. Remove the records from the catalog when they end.</p></div>{% if let_go %}<a class="btn small" href="{% url 'selection:export' %}?action=let_go">Export CSV</a>{% endif %}</div>
+    <table>
+      <tbody>
+      {% for line in let_go %}<tr><td><a class="title-link" href="{% url 'catalog:title' line.title_id %}">{{ line.title|truncatechars:48 }}</a><span class="sub">{{ line.vendor }}{% if line.note %} · {{ line.note }}{% endif %}</span></td><td class="num">{% if line.next_end %}ends {{ line.next_end|date:"M j, Y" }}{% endif %}</td></tr>
+      {% empty %}<tr><td class="muted">None.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}{{ title.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ title.title }}</h1>
+    <p>{{ title.author|default:"Unknown author" }}{% if title.publisher %} · {{ title.publisher }}{% endif %} · {{ title.get_media_format_display }} · <span class="mono">{{ title.isbn }}</span></p>
+  </div>
+  <div class="actions"><a class="btn" href="{% url 'selection:queue' %}">Back to review</a></div>
+</div>
+
+<section class="tiles">
+  <div class="tile"><div class="label">Holds</div><div class="value">{{ plan.holds|intcomma }}</div><div class="sub">across vendors</div></div>
+  <div class="tile"><div class="label">Checkouts per year</div><div class="value">{% if plan.demand_unknown %}—{% else %}{{ plan.demand|number:1 }}{% endif %}</div><div class="sub">{% if plan.demand_unknown %}no circulation in the reports{% else %}at the current pace{% endif %}</div></div>
+  <div class="tile"><div class="label">Active copies</div><div class="value">{{ plan.active_copies|intcomma }}</div><div class="sub">{{ plan.expiring_copies }} ending within 90 days · {{ plan.perpetual_copies }} owned</div></div>
+  <div class="tile"><div class="label">Spent on this title</div><div class="value">{{ plan.lifetime_spend|compact_money }}</div><div class="sub">{{ plan.lifetime_checkouts|intcomma }} checkouts recorded</div></div>
+</section>
+
+<div class="grid span-wide">
+  <section class="card flush">
+    <div class="card-head"><div><h2>Licenses</h2><p>Every license for this ISBN, across vendors.</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Vendor</th><th>Model</th><th>Purchased</th><th>Remaining</th><th class="num">Price</th><th class="num">Per checkout</th></tr></thead>
+        <tbody>
+        {% for row in licenses %}
+          <tr>
+            <td>{{ row.vendor_name }}<span class="sub mono" style="white-space:nowrap" title="{{ row.vendor_title_id|default:row.vendor_license_id }}">{{ row.vendor_title_id|default:row.vendor_license_id|truncatechars:14 }}</span></td>
+            <td style="white-space:nowrap">{{ row.model|model_short }}{% if row.term_months %}<span class="sub">{{ row.term_months }} months{% if row.checkouts_allowed %} / {{ row.checkouts_allowed }} checkouts{% endif %}</span>{% elif row.checkouts_allowed %}<span class="sub">{{ row.checkouts_allowed }} checkouts</span>{% endif %}</td>
+            <td style="white-space:nowrap">{{ row.purchased_on|date:"M j, Y"|default:"—" }}</td>
+            <td style="width:34%">{% license_bar row %}</td>
+            <td class="num">{{ row.price|money }}{% if row.copies > 1 %}<span class="sub">× {{ row.copies }}</span>{% endif %}</td>
+            <td class="num">{{ row.cost_per_checkout|money }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if sparkline %}
+    <div style="padding:14px 20px;border-top:1px solid var(--hairline);display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+      {{ sparkline }}
+      <span class="muted" style="font-size:.85rem">Checkouts recorded at each of {{ history|length }} report dates, {{ history.0.as_of|date:"M j, Y" }} to {{ history|last|get_item:"as_of"|date:"M j, Y" }}.</span>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>Decision</h2>
+      <p>{% if plan.in_queue %}Suggested: <span class="action-label"><span class="key {{ plan.suggested_action|default:'review' }}"></span>{{ plan.suggested_label }}</span>. {{ plan.reason_text }}{% else %}No copy ends within the review window.{% endif %}</p>
+    </div></div>
+    {% if decision %}<p class="callout">{{ decision.get_action_display }}{% if decision.action == "renew" %} × {{ decision.quantity }}{% endif %}, decided by {{ decision.decided_by.get_username|default:"—" }} on {{ decision.decided_at|date:"M j, Y" }}.</p>{% endif %}
+    <form method="post" action="{% url 'selection:decide' title.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <fieldset class="field choices">
+        <legend class="sr-only">Action</legend>
+        {% for radio in form.action %}<label class="choice choice--{{ radio.data.value }}">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}
+        {% for e in form.action.errors %}<p class="error">{{ e }}</p>{% endfor %}
+      </fieldset>
+      <div class="grid cols-2" style="gap:12px">
+        <div class="field"><label for="{{ form.quantity.id_for_label }}">Quantity</label>{{ form.quantity }}</div>
+        <div class="field"><label for="{{ form.unit_price.id_for_label }}">Unit price</label>{{ form.unit_price }}</div>
+      </div>
+      <div class="field"><label for="{{ form.vendor.id_for_label }}">Buy from</label>{{ form.vendor }}</div>
+      <div class="field"><label for="{{ form.note.id_for_label }}">Note</label>{{ form.note }}</div>
+      <div class="actions">
+        <button class="btn primary" type="submit">Save decision</button>
+      </div>
+    </form>
+    {% if decision %}
+    <form method="post" action="{% url 'selection:clear' title.pk %}" style="margin-top:10px">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn small" type="submit">Clear decision</button>
+    </form>
+    {% endif %}
+    <dl class="kv" style="margin-top:18px">
+      <dt>Renewal price</dt><dd>{{ plan.renewal_price|money }}{% if plan.renew_cost_per_checkout %} · {{ plan.renew_cost_per_checkout|money }} per expected checkout{% endif %}</dd>
+      <dt>Pay-per-use</dt><dd>{% if plan.ppu_price %}{{ plan.ppu_price|money }} per checkout{% else %}price not in the reports{% endif %}</dd>
+      <dt>Vendors</dt><dd>{{ plan.vendor_names }}</dd>
+    </dl>
+  </section>
+</div>
+{% endblock %}

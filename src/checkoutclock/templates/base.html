@@ -1,0 +1,61 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Checkoutclock{% endblock %} · Checkoutclock</title>
+  <link rel="icon" href="{% static 'checkoutclock/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'checkoutclock/app.css' %}">
+</head>
+<body>
+{% with section=request.resolver_match.url_name %}
+<div class="app">
+  <aside class="sidebar">
+    <a class="brand" href="{% url 'insights:dashboard' %}">
+      <img src="{% static 'checkoutclock/logo.svg' %}" alt="">
+      <span><strong>Checkoutclock</strong>{% if library_name %}<small class="muted">{{ library_name }}</small>{% endif %}</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="{% url 'insights:dashboard' %}" {% if section == 'dashboard' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Overview</a>
+      <a href="{% url 'insights:licenses' %}" {% if section == 'licenses' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
+        Licenses</a>
+      <a href="{% url 'insights:forecast' %}" {% if section == 'forecast' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        Forecast</a>
+      <a href="{% url 'insights:value' %}" {% if section == 'value' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3.1 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6M12 6v2M12 16v2"/></svg>
+        Cost per checkout</a>
+      <a href="{% url 'selection:queue' %}" {% if section == 'queue' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+        Review</a>
+      <a href="{% url 'selection:cart' %}" {% if section == 'cart' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.5L22 8H6.2"/></svg>
+        Cart</a>
+      <a href="{% url 'catalog:imports' %}" {% if section == 'imports' or section == 'import_detail' %}aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+        Imports</a>
+    </nav>
+    <div class="sidebar-foot">
+      {% if user.is_authenticated %}
+        <div>{{ user.get_username }} ·
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+          {% if user.is_staff %} · <a href="{% url 'admin:index' %}">Admin</a>{% endif %}
+        </div>
+      {% endif %}
+      <div title="Version and build">v{{ build.label }}</div>
+    </div>
+  </aside>
+  <main class="main" id="main">
+    {% if messages %}
+      <ul class="messages">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endwith %}
+<script src="{% static 'checkoutclock/app.js' %}" defer></script>
+</body>
+</html>

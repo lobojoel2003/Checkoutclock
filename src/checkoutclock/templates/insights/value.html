@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Cost per checkout{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Cost per checkout</h1>
+    <p>What each license cost per time it was borrowed. Licenses that ended without a single checkout, or used only a small share of the checkouts paid for, are listed so the same title is not bought the same way again.</p>
+  </div>
+</div>
+
+<section class="tiles">
+  <div class="tile hero"><div class="label">Spent on licenses that expired unused</div><div class="value">{{ data.totals.unused_spend|compact_money }}</div><div class="sub">{{ data.totals.unused_count|intcomma }} license{{ data.totals.unused_count|pluralize }} never checked out</div></div>
+  <div class="tile"><div class="label">Underused when they ended</div><div class="value">{{ data.totals.underused_spend|compact_money }}</div><div class="sub">{{ data.totals.underused_count|intcomma }} used under {{ underused_share|default:"25%" }} of their checkouts</div></div>
+  <div class="tile"><div class="label">Cost per checkout, all licenses</div><div class="value">{{ data.totals.overall_cpc|money }}</div><div class="sub">median license {{ data.totals.median_cpc|money }}</div></div>
+  <div class="tile"><div class="label">Active and idle</div><div class="value">{{ data.totals.idle_count|intcomma }}</div><div class="sub">past half their term with no checkout · {{ data.totals.idle_spend|money0 }}</div></div>
+</section>
+
+<div class="grid span">
+  <section class="card">
+    <div class="card-head"><div><h2>Ended licenses by cost per checkout</h2><p>Price paid ÷ checkouts it served. The last row is licenses that served none.</p></div></div>
+    {{ chart }}
+    <details class="table-view">
+      <summary>Show the numbers</summary>
+      <table>
+        <thead><tr><th>Cost per checkout</th><th class="num">Licenses</th><th class="num">Spent</th></tr></thead>
+        <tbody>{% for b in data.buckets %}<tr><td>{{ b.label }}</td><td class="num">{{ b.licenses|intcomma }}</td><td class="num">{{ b.spend|money0 }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><div><h2>By license model</h2><p>All licenses, active and ended.</p></div></div>
+    <table>
+      <thead><tr><th>Model</th><th class="num">Licenses</th><th class="num">Spend</th><th class="num">Per checkout</th></tr></thead>
+      <tbody>{% for m in data.by_model %}<tr><td>{{ m.model|model_short }}</td><td class="num">{{ m.licenses|intcomma }}</td><td class="num">{{ m.spend|money0 }}</td><td class="num">{{ m.cpc|money }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <div class="card-head" style="margin-top:8px"><div><h2>By vendor</h2></div></div>
+    <table>
+      <thead><tr><th>Vendor</th><th class="num">Spend</th><th class="num">Per checkout</th><th class="num">Unused</th></tr></thead>
+      <tbody>{% for v in data.by_vendor %}<tr><td>{{ v.vendor }}</td><td class="num">{{ v.spend|money0 }}</td><td class="num">{{ v.cpc|money }}</td><td class="num">{{ v.unused_spend|money0 }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card flush" style="margin-top:16px">
+  <div class="card-head"><div><h2>Flagged licenses</h2><p>Expired unused first, then underused, then active licenses that have not circulated past half their term.</p></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Title</th><th>Flag</th><th>Vendor</th><th>Model</th><th>License</th><th class="num">Price</th><th class="num">Checkouts</th><th class="num">Per checkout</th></tr></thead>
+      <tbody>
+      {% for row in data.flagged %}
+        <tr>
+          <td><a class="title-link" href="{% url 'catalog:title' row.title_id %}">{{ row.title|truncatechars:52 }}</a><span class="sub">{{ row.author }}</span></td>
+          <td>{% if row.flag == "unused" %}<span class="pill"><span class="dot" style="background:var(--status-critical)"></span>Expired unused</span>{% elif row.flag == "underused" %}<span class="pill"><span class="dot" style="background:var(--status-serious)"></span>Underused</span>{% else %}<span class="pill"><span class="dot" style="background:var(--status-warning)"></span>Idle</span>{% endif %}</td>
+          <td>{{ row.vendor_name }}</td>
+          <td>{{ row.model|model_short }}</td>
+          <td style="width:24%">{% license_bar row %}</td>
+          <td class="num">{{ row.spend|money }}</td>
+          <td class="num">{{ row.checkouts_used|default_if_none:"—" }}{% if row.checkouts_allowed %} / {{ row.checkouts_allowed }}{% endif %}</td>
+          <td class="num">{{ row.cost_per_checkout|money }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted" style="padding:24px 20px">Nothing flagged.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

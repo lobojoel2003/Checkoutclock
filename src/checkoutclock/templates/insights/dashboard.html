@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Overview</h1>
+    <p>{% if stats.data_as_of %}Licenses as reported on {{ stats.data_as_of|date:"N j, Y" }} across {{ stats.vendors }} vendor{{ stats.vendors|pluralize }}.{% else %}Import a vendor license report to start.{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'catalog:imports' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Import report</a>
+    <a class="btn primary" href="{% url 'selection:queue' %}">Review {{ stats.queue.undecided|default:0 }} title{{ stats.queue.undecided|pluralize }}</a>
+  </div>
+</div>
+
+{% if empty %}
+<div class="card empty">
+  <h2>No licenses yet</h2>
+  <p>Export the license or title report from each vendor's admin site (OverDrive Marketplace, cloudLibrary, Boundless or any other vendor through the template) and import it here. Import a new report every week or month and Checkoutclock measures how fast each title circulates.</p>
+  <a class="btn primary" href="{% url 'catalog:imports' %}">Import your first report</a>
+</div>
+{% else %}
+
+<section class="tiles" aria-label="Key figures">
+  <div class="tile hero">
+    <div class="label">Needed in the next {{ forecast.months|length }} months</div>
+    <div class="value">{{ stats.budget.total|compact_money }}</div>
+    <div class="sub">to keep titles that still circulate</div>
+  </div>
+  <div class="tile">
+    <div class="label">Ending within 90 days</div>
+    <div class="value">{{ stats.ending_90|intcomma }}</div>
+    <div class="sub">{{ stats.ending_30|intcomma }} within 30 days · {{ stats.ending_90_value|compact_money }} of licenses</div>
+  </div>
+  <div class="tile">
+    <div class="label">Expired without a checkout</div>
+    <div class="value">{{ stats.waste.unused_spend|compact_money }}</div>
+    <div class="sub">{{ stats.waste.unused_count|intcomma }} license{{ stats.waste.unused_count|pluralize }} · {{ stats.waste.underused_count|intcomma }} more underused</div>
+  </div>
+  <div class="tile">
+    <div class="label">Active licenses</div>
+    <div class="value">{{ stats.active_licenses|intcomma }}</div>
+    <div class="sub">{{ stats.active_titles|intcomma }} titles · {{ stats.metered_licenses|intcomma }} metered</div>
+  </div>
+</section>
+
+<div class="grid span">
+  <div class="stack">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Renewal forecast</h2>
+        <p>Money due each month if every circulating title is kept. {{ stats.budget.avoided|money0 }} of licenses lapse unrenewed.</p>
+      </div>
+      <a href="{% url 'insights:forecast' %}">Details</a>
+    </div>
+    <div class="legend" aria-hidden="true">
+      {% for s in series %}<span><i style="background:var({{ s.css_var }})"></i>{{ s.label }}</span>{% endfor %}
+    </div>
+    {{ forecast_chart }}
+    {% include "includes/forecast_table.html" %}
+  </section>
+
+  <section class="card flush">
+    <div class="card-head"><div><h2>By vendor</h2><p>Lifetime spend and checkouts of every license imported.</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Vendor</th><th class="num">Active</th><th class="num">Ending ≤ 90 d</th><th class="num">Spend</th><th class="num">Checkouts</th><th class="num">Per checkout</th></tr></thead>
+        <tbody>
+        {% for v in vendors %}
+          <tr>
+            <td><a class="title-link" href="{% url 'insights:licenses' %}?vendor={{ v.slug }}">{{ v.vendor }}</a></td>
+            <td class="num">{{ v.active|intcomma }}</td>
+            <td class="num">{{ v.ending_90|intcomma }}</td>
+            <td class="num">{{ v.spend|money0 }}</td>
+            <td class="num">{{ v.checkouts|intcomma }}</td>
+            <td class="num">{{ v.cpc|money }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+  <div class="stack">
+  <section class="card flush">
+    <div class="card-head">
+      <div><h2>Ending next</h2><p>Each bar shrinks by date or by checkouts.</p></div>
+      <a href="{% url 'insights:licenses' %}?within=90">All</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+        {% for row in soon %}
+          <tr>
+            <td style="width:45%">
+              <a class="title-link" href="{% url 'catalog:title' row.title_id %}">{{ row.title|truncatechars:42 }}</a>
+              <span class="sub">{{ row.vendor_name }} · {{ row.model|model_short }}</span>
+            </td>
+            <td>{% license_bar row %}</td>
+          </tr>
+        {% empty %}
+          <tr><td class="muted">No metered licenses are active.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><div><h2>Latest imports</h2><p>Import every week or month; rates come from the change between reports.</p></div><a href="{% url 'catalog:imports' %}">All imports</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Report</th><th>Report date</th><th class="num">Licenses</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for batch in imports %}
+          <tr>
+            <td><a class="title-link" href="{% url 'catalog:import_detail' batch.pk %}">{{ batch.filename|truncatechars:34 }}</a><span class="sub">{{ batch.vendor.name }}</span></td>
+            <td>{{ batch.as_of|date:"M j, Y" }}</td>
+            <td class="num">{{ batch.licenses_created|add:batch.licenses_updated|intcomma }}</td>
+            <td>{% include "includes/batch_status.html" %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

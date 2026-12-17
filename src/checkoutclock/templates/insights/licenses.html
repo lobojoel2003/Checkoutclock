@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Licenses{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Licenses</h1>
+    <p>Every license from every vendor. Time-metered licenses shrink with the calendar, checkout-metered ones with each checkout; where both apply, the colored track is the one that runs out first.</p>
+  </div>
+</div>
+
+<form class="filters" method="get" role="search">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Title, author, ISBN or vendor ID" aria-label="Search">
+  <select name="vendor" aria-label="Vendor">
+    <option value="">All vendors</option>
+    {% for v in vendors %}<option value="{{ v.slug }}" {% if v.slug == filters.vendor %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+  </select>
+  <select name="model" aria-label="License model">
+    <option value="">All models</option>
+    {% for value, label in models %}<option value="{{ value }}" {% if value == filters.model %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="status" aria-label="Status">
+    <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+    <option value="ended" {% if filters.status == "ended" %}selected{% endif %}>Ended</option>
+    <option value="all" {% if filters.status == "all" %}selected{% endif %}>Active and ended</option>
+  </select>
+  <select name="within" aria-label="Ending within">
+    <option value="">Any end date</option>
+    {% for d in "30 90 180 365"|make_list_of_ints %}<option value="{{ d }}" {% if filters.within == d %}selected{% endif %}>Ending within {{ d }} days</option>{% endfor %}
+  </select>
+  <select name="sort" aria-label="Sort">
+    <option value="ends" {% if filters.sort == "ends" %}selected{% endif %}>Ending first</option>
+    <option value="title" {% if filters.sort == "title" %}selected{% endif %}>Title</option>
+    <option value="vendor" {% if filters.sort == "vendor" %}selected{% endif %}>Vendor</option>
+    <option value="value" {% if filters.sort == "value" %}selected{% endif %}>Highest spend</option>
+    <option value="cpc" {% if filters.sort == "cpc" %}selected{% endif %}>Highest cost per checkout</option>
+  </select>
+  <button class="btn" type="submit">Apply</button>
+</form>
+
+<section class="card flush">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Title</th><th>Vendor</th><th>Model</th><th>Remaining</th><th class="num">Price</th><th class="num">Checkouts</th><th class="num">Per checkout</th><th class="num">Holds</th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td style="min-width:220px">
+            <a class="title-link" href="{% url 'catalog:title' row.title_id %}">{{ row.title|truncatechars:60 }}</a>
+            <span class="sub">{{ row.author|default:"—" }} · <span class="mono">{{ row.isbn }}</span></span>
+          </td>
+          <td><span class="vendor-pill">{{ row.vendor_name }}</span>{% if row.copies > 1 %}<span class="sub">{{ row.copies }} copies</span>{% endif %}</td>
+          <td>{{ row.model|model_short }}{% if row.term_months %}<span class="sub">{{ row.term_months }} months{% if row.checkouts_allowed %} / {{ row.checkouts_allowed }} checkouts{% endif %}</span>{% elif row.checkouts_allowed %}<span class="sub">{{ row.checkouts_allowed }} checkouts</span>{% endif %}</td>
+          <td style="width:30%">{% license_bar row %}</td>
+          <td class="num">{{ row.price|money }}</td>
+          <td class="num">{{ row.checkouts_used|default_if_none:"—" }}</td>
+          <td class="num">{{ row.cost_per_checkout|money }}</td>
+          <td class="num">{{ row.holds }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted" style="padding:24px 20px">No licenses match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pager">
+    <span>{{ total|intcomma }} license{{ total|pluralize }}{% if page.paginator.num_pages > 1 %} · page {{ page.number }} of {{ page.paginator.num_pages }}{% endif %}</span>
+    <span class="actions">
+      {% if page.has_previous %}<a class="btn small" href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      {% if page.has_next %}<a class="btn small" href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+    </span>
+  </div>
+</section>
+{% endblock %}

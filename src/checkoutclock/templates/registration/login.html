@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Checkoutclock</title>
+  <link rel="icon" href="{% static 'checkoutclock/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'checkoutclock/app.css' %}">
+</head>
+<body>
+<main class="auth">
+  <div class="card">
+    <div class="brand"><img src="{% static 'checkoutclock/logo.svg' %}" alt=""><strong>Checkoutclock</strong></div>
+    <p class="muted" style="text-align:center">E-book license expiry and renewal forecasts{% if library_name %} for {{ library_name }}{% endif %}.</p>
+    <form method="post">
+      {% csrf_token %}
+      {% if form.errors %}<p class="error" style="color:var(--critical-ink)">The username and password did not match.</p>{% endif %}
+      <div class="field"><label for="id_username">Username</label><input id="id_username" name="username" autocomplete="username" required autofocus></div>
+      <div class="field"><label for="id_password">Password</label><input id="id_password" name="password" type="password" autocomplete="current-password" required></div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn primary" type="submit" style="width:100%;justify-content:center">Sign in</button>
+    </form>
+    <p class="muted" style="text-align:center;font-size:.78rem;margin:16px 0 0">v{{ build.label }}</p>
+  </div>
+</main>
+</body>
+</html>

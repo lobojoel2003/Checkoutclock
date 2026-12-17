@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Review{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Review</h1>
+    <p>Titles with copies ending in the next 90 days, and titles that lapsed recently while still in demand. Each has a suggestion; tag it renew, switch to pay-per-use or let go, then export the cart.</p>
+  </div>
+  <div class="actions"><a class="btn primary" href="{% url 'selection:cart' %}">Open cart</a></div>
+</div>
+
+<form class="filters" method="get" role="search">
+  <div class="segmented" role="group" aria-label="State">
+    <a href="?state=open" {% if filters.state == "open" %}aria-current="true"{% endif %}>To decide<span class="n">{{ counts.open|intcomma }}</span></a>
+    <a href="?state=decided" {% if filters.state == "decided" %}aria-current="true"{% endif %}>Decided<span class="n">{{ counts.decided|intcomma }}</span></a>
+    <a href="?state=all" {% if filters.state == "all" %}aria-current="true"{% endif %}>All<span class="n">{{ counts.total|intcomma }}</span></a>
+  </div>
+  <input type="hidden" name="state" value="{{ filters.state }}">
+  <select name="action" aria-label="Plan">
+    <option value="">Any plan</option>
+    <option value="renew" {% if filters.action == "renew" %}selected{% endif %}>Renew ({{ counts.renew }})</option>
+    <option value="ppu" {% if filters.action == "ppu" %}selected{% endif %}>Pay-per-use ({{ counts.ppu }})</option>
+    <option value="let_go" {% if filters.action == "let_go" %}selected{% endif %}>Let go ({{ counts.let_go }})</option>
+    <option value="review" {% if filters.action == "review" %}selected{% endif %}>Needs review ({{ counts.review }})</option>
+  </select>
+  <select name="vendor" aria-label="Vendor">
+    <option value="">All vendors</option>
+    {% for v in vendors %}<option value="{{ v.slug }}" {% if v.slug == filters.vendor %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+  </select>
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Title, author or ISBN" aria-label="Search">
+  <button class="btn" type="submit">Apply</button>
+</form>
+
+<section class="card flush">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Title</th><th>Ends</th><th class="num">Holds</th><th class="num">Checkouts / yr</th><th class="num">Copies left</th><th>Suggestion</th><th>Tag</th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr data-title-row class="{% if row.is_decided %}is-decided{% endif %}">
+          <td style="min-width:220px">
+            <a class="title-link" href="{% url 'catalog:title' row.title_id %}">{{ row.title|truncatechars:56 }}</a>
+            <span class="sub">{{ row.author|default:"—" }} · {{ row.vendor_names }}</span>
+          </td>
+          <td class="num" style="text-align:left">
+            {% if row.next_end %}{{ row.next_end|date:"M j, Y" }}<span class="sub">{{ row.expiring_copies }} cop{{ row.expiring_copies|pluralize:"y,ies" }} ending</span>{% else %}<span class="muted">Lapsed {{ row.last_ended|date:"M j" }}</span>{% endif %}
+          </td>
+          <td class="num">{{ row.holds }}</td>
+          <td class="num">{% if row.demand_unknown %}<span class="muted">not reported</span>{% else %}{{ row.demand|number:1 }}{% endif %}</td>
+          <td class="num">{{ row.remaining_copies }}</td>
+          <td>
+            <span class="action-label"><span class="key {{ row.suggested_action|default:'review' }}"></span>{{ row.suggested_label }}{% if row.suggested_action == "renew" and row.suggested_quantity > 1 %} × {{ row.suggested_quantity }}{% endif %}</span>
+            <div class="reason">{{ row.reason_text }}{% if row.renewal_price and row.suggested_action == "renew" %} {{ row.renewal_price|money }} each.{% endif %}</div>
+          </td>
+          <td>
+            <form class="js-tag tags" method="post" action="{% url 'selection:decide' row.title_id %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="tag {% if row.suggested_action == 'renew' %}suggested{% endif %}" name="action" value="renew" data-action="renew" aria-pressed="{% if row.decided_action == 'renew' %}true{% else %}false{% endif %}">Renew</button>
+              <button class="tag {% if row.suggested_action == 'ppu' %}suggested{% endif %}" name="action" value="ppu" data-action="ppu" aria-pressed="{% if row.decided_action == 'ppu' %}true{% else %}false{% endif %}" {% if not row.offers_ppu and not row.ppu_price %}title="The vendor's pay-per-use price is not in the report"{% endif %}>Pay-per-use</button>
+              <button class="tag {% if row.suggested_action == 'let_go' %}suggested{% endif %}" name="action" value="let_go" data-action="let_go" aria-pressed="{% if row.decided_action == 'let_go' %}true{% else %}false{% endif %}">Let go</button>
+            </form>
+            <span class="sub" data-decision-label>{% if row.is_decided %}Decided by {{ row.decided_by|default:"—" }}{% else %}Suggested{% endif %}</span>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty"><h2>Nothing to review</h2><p>No title matches. Licenses ending in the next 90 days, and recently lapsed titles, appear here after each import.</p></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-version
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# App data
+/data/
+*.sqlite3
+*.duckdb
+staticfiles/
+
+# Build metadata written in CI
+src/checkoutclock/_build.json
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+.env

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Imports{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Imports</h1>
+    <p>Upload each vendor's license or title report. Import a fresh report every week or month: checkout rates, and with them every forecast, come from the change between report dates.</p>
+  </div>
+</div>
+
+<div class="grid span">
+  <section class="card">
+    <div class="card-head"><div><h2>Import a report</h2><p>CSV, TSV or XLSX. The vendor is detected from the column names.</p></div></div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
+          {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn primary" type="submit">Import</button>
+    </form>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2>Supported reports</h2></div></div>
+    <dl class="kv">
+      <dt>OverDrive</dt><dd>Marketplace title/license reports: Reserve ID, lending model, checkouts remaining.</dd>
+      <dt>cloudLibrary</dt><dd>Collection/license reports: loan limit, loans used.</dd>
+      <dt>Boundless</dt><dd>Collection/license reports: BTKey, circs allowed, circs used.</dd>
+      <dt>Any vendor</dt><dd>The Checkoutclock template: one row per license. <a href="{% url 'catalog:template' %}">Download the template</a>.</dd>
+    </dl>
+    <p class="callout" style="margin-top:14px">Column names are matched loosely, a title block above the header is skipped, ISBN-10s are converted to ISBN-13 and every rejected row is listed with its spreadsheet row number. Nothing is deleted when a license is missing from a later report.</p>
+  </section>
+</div>
+
+<section class="card flush" style="margin-top:16px">
+  <div class="card-head"><div><h2>History</h2></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Report</th><th>Vendor</th><th>Report date</th><th class="num">New</th><th class="num">Updated</th><th class="num">Rejected</th><th>Status</th><th>Imported</th></tr></thead>
+      <tbody>
+      {% for batch in batches %}
+        <tr>
+          <td><a class="title-link" href="{% url 'catalog:import_detail' batch.pk %}">{{ batch.filename|truncatechars:48 }}</a></td>
+          <td>{{ batch.vendor.name|default:"—" }}</td>
+          <td>{{ batch.as_of|date:"M j, Y" }}</td>
+          <td class="num">{{ batch.licenses_created|intcomma }}</td>
+          <td class="num">{{ batch.licenses_updated|intcomma }}</td>
+          <td class="num">{{ batch.rows_rejected|intcomma }}</td>
+          <td>{% include "includes/batch_status.html" %}</td>
+          <td><span class="muted">{{ batch.imported_at|naturaltime }}{% if batch.imported_by %} by {{ batch.imported_by.get_username }}{% endif %}</span></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="muted" style="padding:24px 20px">No reports imported yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

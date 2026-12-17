@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}{{ batch.filename }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ batch.filename }}</h1>
+    <p>{{ batch.vendor.name|default:"Unknown vendor" }} report dated {{ batch.as_of|date:"F j, Y" }} · {% include "includes/batch_status.html" %}</p>
+  </div>
+  <div class="actions"><a class="btn" href="{% url 'catalog:imports' %}">Back to imports</a></div>
+</div>
+
+<section class="tiles">
+  <div class="tile"><div class="label">Rows read</div><div class="value">{{ batch.rows_read|intcomma }}</div></div>
+  <div class="tile"><div class="label">New licenses</div><div class="value">{{ batch.licenses_created|intcomma }}</div><div class="sub">{{ batch.titles_created|intcomma }} new titles</div></div>
+  <div class="tile"><div class="label">Updated licenses</div><div class="value">{{ batch.licenses_updated|intcomma }}</div></div>
+  <div class="tile"><div class="label">Rejected rows</div><div class="value">{{ batch.rows_rejected|intcomma }}</div><div class="sub">{{ batch.warnings|intcomma }} warning{{ batch.warnings|pluralize }}</div></div>
+</section>
+
+<div class="grid span">
+  <section class="card flush">
+    <div class="card-head"><div><h2>Problems</h2><p>Spreadsheet row numbers include the header row. Rows with errors were skipped; warnings were imported with the cell left blank.</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Level</th><th class="num">Row</th><th>Column</th><th>Message</th></tr></thead>
+        <tbody>
+        {% for issue in batch.issues %}
+          <tr><td class="issue-{{ issue.severity }}">{{ issue.severity|capfirst }}</td><td class="num">{{ issue.row|default_if_none:"—" }}</td><td>{{ issue.column|default_if_none:"" }}</td><td>{{ issue.message }}</td></tr>
+        {% empty %}
+          <tr><td colspan="4" class="muted" style="padding:20px">No problems found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2>Columns matched</h2><p>Importer: <span class="mono">{{ batch.importer }}</span></p></div></div>
+    <dl class="kv">
+      {% for field, header in batch.columns.items %}<dt class="mono">{{ field }}</dt><dd>{{ header }}</dd>{% empty %}<dt>—</dt><dd>No header row was recognized.</dd>{% endfor %}
+    </dl>
+    <p class="muted" style="margin-top:14px;font-size:.8rem">SHA-256 <span class="mono">{{ batch.sha256|truncatechars:20 }}</span></p>
+  </section>
+</div>
+{% endblock %}

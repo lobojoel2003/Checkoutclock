@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load clock humanize %}
+{% block title %}Forecast{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ forecast.months|length }}-month renewal forecast</h1>
+    <p>When each metered license runs out (by its end date, or by checkouts at the title's current pace) and what keeping the title will cost. Renewed licenses that run out again inside the window are counted again.</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="?format=csv{% if month %}&month={{ month|date:'Y-m' }}{% endif %}">Download CSV</a>
+  </div>
+</div>
+
+<section class="tiles">
+  <div class="tile hero"><div class="label">Total needed</div><div class="value">{{ forecast.total|compact_money }}</div><div class="sub">over {{ forecast.months|length }} months</div></div>
+  <div class="tile"><div class="label"><span class="action-label"><span class="key renew"></span>Renew</span></div><div class="value">{{ forecast|attr_sum:"renew"|compact_money }}</div><div class="sub">{{ forecast|attr_sum:"renew_count"|number }} license purchases</div></div>
+  <div class="tile"><div class="label"><span class="action-label"><span class="key ppu"></span>Pay-per-use</span></div><div class="value">{{ forecast|attr_sum:"ppu"|compact_money }}</div><div class="sub">estimated from current checkouts</div></div>
+  <div class="tile"><div class="label"><span class="action-label"><span class="key let_go"></span>Not renewed</span></div><div class="value">{{ forecast|attr_sum:"avoided"|compact_money }}</div><div class="sub">{{ forecast|attr_sum:"lapse_count"|number }} licenses left to lapse</div></div>
+</section>
+
+<section class="card">
+  <div class="card-head"><div><h2>Money due by month</h2><p>Hover or focus a month for the breakdown; "Needs review" is renewal cost for titles whose vendor reports no circulation.</p></div></div>
+  <div class="legend" aria-hidden="true">{% for s in series %}<span><i style="background:var({{ s.css_var }})"></i>{{ s.label }}</span>{% endfor %}</div>
+  {{ chart }}
+  {% include "includes/forecast_table.html" %}
+</section>
+
+<div class="grid span" style="margin-top:16px">
+  <section class="card flush">
+    <div class="card-head">
+      <div><h2>{% if month %}Due in {{ month|date:"F Y" }}{% else %}Every renewal in the forecast{% endif %}</h2><p>{{ line_count|intcomma }} line{{ line_count|pluralize }}{% if line_count > 500 %}; the first 500 are shown, the CSV has all{% endif %}.</p></div>
+      {% if month %}<a href="{% url 'insights:forecast' %}">All months</a>{% endif %}
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Due</th><th>Title</th><th>Vendor</th><th>Plan</th><th class="num">Holds</th><th class="num">Checkouts / yr</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+        {% for line in lines %}
+          <tr>
+            <td class="num" style="text-align:left">{{ line.due_on|date:"M j, Y" }}</td>
+            <td><a class="title-link" href="{% url 'catalog:title' line.title_id %}">{{ line.title|truncatechars:48 }}</a>{% if line.cycle %}<span class="sub">renewal #{{ line.cycle|add:1 }} within the window</span>{% endif %}</td>
+            <td>{{ line.vendor_name }}</td>
+            <td><span class="action-label"><span class="key {% if line.kind == 'lapse_ppu' %}let_go{% else %}{{ line.kind }}{% endif %}"></span>{% if line.kind == "renew" %}Renew{% elif line.kind == "ppu" %}Pay-per-use month{% elif line.kind == "review" %}Needs review{% elif line.kind == "lapse_ppu" %}Lapse, then pay-per-use{% else %}Let go{% endif %}</span></td>
+            <td class="num">{{ line.holds }}</td>
+            <td class="num">{{ line.demand|number:1 }}</td>
+            <td class="num">{% if line.kind == "let_go" or line.kind == "lapse_ppu" %}<span class="muted">({{ line.amount|money0 }})</span>{% else %}{{ line.amount|money0 }}{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted" style="padding:24px 20px">Nothing is due in this window.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><div><h2>By vendor</h2><p>Where the forecast money goes.</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Vendor</th><th class="num">Renew</th><th class="num">Pay-per-use</th><th class="num">Review</th><th class="num">Not renewed</th></tr></thead>
+        <tbody>
+        {% for v in forecast.by_vendor %}
+          <tr><td>{{ v.vendor }}</td><td class="num">{{ v.renew|money0 }}</td><td class="num">{{ v.ppu|money0 }}</td><td class="num">{{ v.review|money0 }}</td><td class="num">{{ v.avoided|money0 }}</td></tr>
+        {% empty %}
+          <tr><td colspan="5" class="muted">No renewals in the window.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:14px 20px" class="callout">
+      Amounts use the last price paid for each license. Pay-per-use months use the title's checkouts per year × the vendor's price per checkout.
+      Change the window and thresholds with the <span class="mono">CHECKOUTCLOCK_*</span> settings.
+    </div>
+  </section>
+</div>
+{% endblock %}
